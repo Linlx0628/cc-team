@@ -2087,6 +2087,26 @@ function clampRetryAfterMs(ms) {
   return Math.min(600_000, Math.max(15_000, ms));
 }
 
+// Parse an admin-entered resume time as Beijing wall-clock (YYYY-MM-DD HH:mm:ss).
+// Every reset time shown in the dashboard is Beijing time and upstream reset times
+// are parsed with a pinned +08:00 offset, so a manual override must not depend on
+// the server's local timezone. Returns epoch ms, or null on bad input. Calendar
+// overflow (2026-02-30, 25:00) is rejected explicitly: Date.UTC would silently roll
+// it into the next month/day and the admin would see a time they never typed.
+const MANUAL_RESUME_RE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/;
+function parseBeijingDateTime(text) {
+  const m = String(text || "").trim().match(MANUAL_RESUME_RE);
+  if (!m) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number);
+  const sec = Number.isFinite(s) ? s : 0;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 59) return null;
+  const ms = Date.UTC(y, mo - 1, d, h, mi, sec) - 8 * 3600 * 1000;
+  const back = new Date(ms + 8 * 3600 * 1000);
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d
+      || back.getUTCHours() !== h || back.getUTCMinutes() !== mi || back.getUTCSeconds() !== sec) return null;
+  return ms;
+}
+
 // Classify an upstream response as a plan limit we should fail over from.
 // Returns { resumeAt, source } when it is, or null for a plain burst 429
 // (which should follow the normal same-upstream retry path).
@@ -7105,6 +7125,42 @@ const server = http.createServer((req, res) => {
     recordAdminAudit(req, "ratelimit.clear", "全局", `手动清除 ${cleared} 个方案的限流状态，立即恢复参与 failover`);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true, cleared }));
+    return;
+  }
+
+  // Admin override of a limited profile's resume time. Some upstreams (Step Plan
+  // credit exhaustion, ...) return a 429 with no reset time at all, so the stored
+  // state only carries the 120s fallback — wrong by hours, and the group head gets
+  // probed every two minutes for as long as the real quota stays exhausted. The
+  // dashboard exposes this as 「设到期」, enabled only while the profile is actually
+  // limited; `until` is Beijing wall-clock, matching every other reset time here.
+  if (req.method === "POST" && req.url === "/api/rate-limit/override") {
+    if (!checkAuth(req)) { res.writeHead(401); res.end("Unauthorized"); return; }
+    if (!checkCsrf(req)) { res.writeHead(403); res.end("CSRF validation failed"); return; }
+    readBody(req, 4096).then((buf) => {
+      const body = JSON.parse(buf.toString() || "{}");
+      const suffix = normalizeProfileSuffix(body.suffix || "");
+      const name = suffix ? getProfileNameBySuffix(suffix) : "";
+      if (!suffix || !name) throw new Error(`未知方案 "${body.suffix || ""}"`);
+      const info = getRateLimitInfo(name);   // lazily clears an already-expired entry
+      if (!info) throw new Error(`方案 "${name}" 当前不在限额状态，无需设置到期时间`);
+      const resumeAt = parseBeijingDateTime(body.until);
+      if (resumeAt === null) throw new Error("到期时间格式应为 YYYY-MM-DD HH:mm:ss（北京时间）");
+      if (resumeAt <= Date.now()) throw new Error("到期时间必须晚于当前时间");
+      // Keep the entry shape used by markRateLimited; source "manual" lets the
+      // profile center mark it as an admin-set time (not an upstream estimate).
+      rateLimitState[name] = { resumeAt, source: "manual", updatedAt: Date.now() };
+      persistRateLimitState();
+      console.log(`[RateLimit] "${name}" 手动设置到期时间 → ${new Date(resumeAt).toISOString()}`);
+      recordAdminAudit(req, "ratelimit.override", name,
+        `手动设置方案 "${name}" 的限额到期时间：${notifierApi.beijingTimeString(new Date(info.resumeAt))} → ${notifierApi.beijingTimeString(new Date(resumeAt))}（到期前自动切换到备选方案）`);
+      sendJson(res, { ok: true, profile: name, resumeAt, source: "manual" }, req);
+    }).catch((err) => {
+      if (!res.headersSent) {
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: err && err.message ? err.message : "Bad request" }));
+      }
+    });
     return;
   }
 

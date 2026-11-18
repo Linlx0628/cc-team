@@ -23,7 +23,7 @@
 | Plan | 阿里云百炼 Token Plan | **个人版**：套餐月额度已用 %、重置时间、Harness 权益用量；**席位制团队版**：席位数量、每类席位的 Credits 总量 / 剩余、逐席位（成员）剩余 | 控制台令牌（个人版，卡片页脚「一键获取令牌」；留空时自动读本机 `~/.bailian/config.json`，或给 AccessKey 加 `modelstudio:GenerateCLIAccessToken` 权限由平台自动换取 / 自动续期）+ AccessKey ID / Secret（团队版席位，可复用「阿里云账户余额」那份） | 个人版走控制台网关；团队版走官方 OpenAPI（Model Studio 2026-02-10，ACS3-HMAC-SHA256） |
 | Plan | 阶跃星辰 Step Plan | **Coding Plan**：5 小时 / 每周窗口；**Token Plan（Credit）**：月度 Credit 剩余 / 总量、加油包、Credits 到期日；套餐名（Plus / Mini） | 控制台令牌（Oasis-Token，从浏览器 Cookie 复制一次） | 私有（控制台内部接口，experimental，默认关闭） |
 | Plan | OpenCode Go / Go Plus | 5 小时（rolling）/ 每周 / 每月三个窗口的已用百分比与重置时间 | Go 套餐 API Key；**留空则自动读本机** `~/.local/share/opencode/auth.json` 的登录态 | 官方 `GET /zen/go/v1/usage`（2026-08-11 起） |
-| Plan | 小米 MiMo 开放平台 | 套餐余量（总 / 已用 / 剩余**积分**、百分比、到期日、自动续费）+ 账户余额（现金 + 赠送 + 可用授信 − 冻结，CNY） | API Key（余额用普通 `sk-`；套餐用 Token Plan 专属 `tp-`；均可自动复用方案密钥） | 官方 `GET /v1/platform/balance` + `GET /v1/platform/token_plan`（2026-11 上线，见[下节](#小米-mimo-开放平台套餐余量账户余额官方接口)） |
+| Plan | 小米 MiMo Token Plan | 套餐余量（总 / 已用 / 剩余**积分**、百分比、到期日、自动续费）；套餐名 | Token Plan 控制台发的**专属 Key**（`tp-`，不是普通 `sk-`） | 官方 `GET /v1/platform/token_plan`（2026-11 上线，见[下节](#小米-mimo-开放平台套餐余量账户余额官方接口)） |
 | 余额 | DeepSeek | 总余额（赠金 + 充值） | API Key | 官方 `GET /user/balance` |
 | 余额 | 阶跃星辰 StepFun | 预付费账户可用余额 | API Key | 官方 `GET /v1/accounts`（Step Plan 套餐额度只在控制台，见上表「阶跃星辰 Step Plan」） |
 | 余额 | 月之暗面 Kimi | 可用 / 代金券 / 现金余额 | API Key | 官方 `GET /v1/users/me/balance` |
@@ -35,6 +35,7 @@
 | 余额 | Sub2API（**可加多个站点**） | 钱包/订阅剩余额度；或 5 小时 / 1 天 / 7 天三个 Key 级窗口 | 站点发的 API Key（**必须选方案**，地址与密钥都由方案带出） | 站点自带 `GET /v1/usage`（开源网关） |
 | 余额 | NewAPI（**可加多个站点**） | 剩余额度（`quota ÷ quota_per_unit`）、累计请求 | 控制台生成的**系统访问令牌** + 数字用户 ID | 站点管理面 `GET /api/user/self`（开源网关，one-api 衍生） |
 | 余额 | 硅基流动 SiliconFlow | **可用余额**（现金 + 代金券合计）+ 每张代金券的剩余 / 面额 / 有效期（CNY） | 控制台会话令牌（`__SF_auth.session-token`）+ 账号 ID（`x-subject-id`） | 控制台 walletd 接口（`/api/v1/subject/profile` + `/api/v1/subject/wallets?stage=3`，私有 experimental）。官方 `GET /v1/user/info` **已于 2026 年初下线**（410 + code 20092），见下节 |
+| 余额 | 小米 MiMo 开放平台 | 账户余额（现金 + 赠送 + 可用授信 − 冻结，CNY） | API Key（普通 `sk-`，可自动复用方案密钥） | 官方 `GET /v1/platform/balance`（2026-11 上线，见[下节](#小米-mimo-开放平台套餐余量账户余额官方接口)） |
 | Plan | 腾讯云 TokenHub Coding Plan | 5 小时 / 每周 / 每订阅月用量 | — | 官方只在控制台展示，无 API |
 | Plan | 阿里云百炼 Coding Plan | 5 小时 / 每周 / 计费月三个窗口的已用额度（**接口不给单位，数字原样显示**）；套餐名 / 状态 / 到期 / 剩余天数 | 控制台令牌（与「阿里云百炼 Token Plan」**共用同一份**，卡片页脚「一键获取令牌」；留空时自动读本机 `~/.bailian/config.json`）+ `AccessKey ID` / `Secret`（**可选**：留空也能查；填了就能在没有令牌 / 令牌过期时自动换取，可复用「阿里云账户余额」那份） | 百炼控制台网关（`zeldaEasy.bailian-commerce.codingPlan.queryCodingPlanInstanceInfoV2`，私有 experimental，见[下节](#阿里云百炼-coding-plan同一个控制台令牌读三个窗口)） |
 | Plan | 腾讯 CodeBuddy | 套餐与用量 | — | 官方只在网页展示 |
@@ -69,7 +70,7 @@
 - **套餐额度框的配色**：不看顶部「告警阈值」，固定按 **80%** 分界 —— 框内最紧的那个窗口**低于 80% 整块走蓝**（虚线框 / 进度条 / 大号百分比），**80% 及以上整块走红**；框里没有百分比时（上游只给绝对值）按蓝色画
 - **同名窗口自动区分**：智谱的周窗口有 tokens 与额度两条，会显示成「每周窗口（tokens）」与「每周窗口（额度）」，不会出现两个同名标题配两个不同百分比
 - **页脚**：`更新于 / 缓存于 N 分钟前`（缓存时说明数字来自上次的好数据）、凭据来源（如「自动 · DeepSeek / 张三」，只说方式**不显示密钥**）、控制台与文档链接
-- 面板标题栏右侧摘要：`1 个需要关注 · 共 21 个平台 · 更新于 11:45`（有需要关注的平台时，文字前面会点一颗红点）。这里的「平台数」= 21 个内置平台 + 你自己加的中转站点（每个站点算一个，Sub2API / NewAPI 类型的空站点不算）
+- 面板标题栏右侧摘要：`1 个需要关注 · 共 22 个平台 · 更新于 11:45`（有需要关注的平台时，文字前面会点一颗红点）。这里的「平台数」= 22 个内置平台 + 你自己加的中转站点（每个站点算一个，Sub2API / NewAPI 类型的空站点不算）
 - 单张卡片的 `↻` 只重查这一个平台并就地替换那张卡（整面板不重排、滚动位置不跳）；标题栏「**刷新全部**」强制重查所有已开平台
 
 ## 控制台入口
@@ -410,7 +411,7 @@ header: x-subject-id: <账号 ID>        # 缺了服务端回 400 validate error
 套餐  GET https://token-plan-cn.xiaomimimo.com/v1/platform/token_plan    认证：Token Plan 专属 Key（tp-）
 ```
 
-两把 Key **各管各的接口**：拿 `tp-` 打余额、拿 `sk-` 打套餐都会 `HTTP 401`。设置页一张卡上两格：主「API Key」格填哪把都行（面板按 `sk-` / `tp-` 前缀自动路由），可选的「Token Plan 专属 Key」格填另一把，就能两边都查；只配一把就只查那一侧，另一侧出一条警告而不是失败。
+两把 Key **各管各的接口**：拿 `tp-` 打余额、拿 `sk-` 打套餐都会 `HTTP 401`。所以面板把它们拆成**两张卡、各归各的分区**（照阿里云 / 阶跃的惯例）：「小米 MiMo 开放平台」（**余额**分区，`sk-` Key）与「小米 MiMo Token Plan」（**套餐额度**分区，`tp-` 专属 Key）。两把 Key 前缀不同，面板在**本地**就拦掉填错的（比如把 `tp-` 填进余额卡），不会拿去打上游换一个误导性的 401。
 
 余额接口成功返回（官方文档示例）：
 
@@ -429,24 +430,24 @@ header: x-subject-id: <账号 ID>        # 缺了服务端回 400 validate error
  "auto_renew":false,"claw_enabled":false}
 ```
 
-**卡片怎么读**：
+**卡片怎么读**（两张卡各读各的）：
 
-| 卡片上看到 | 来自 | 例 |
-|---|---|---|
-| **总可用余额**（大号金额） | `total_available`（官方已把现金 + 赠送 + 可用授信加好，不用自己算） | `¥500.50` |
-| 余额说明行 | 现金 `cash_balance` · 赠送 `gift_balance`，另有数时再追加「可用授信 `credit_available`」「冻结 `frozen_balance`」 | 「现金 ¥100.50 · 赠送 ¥20.00 · 可用授信 ¥380.00」 |
-| **套餐余量（积分）**（进度条） | `used_credits / total_credits`，剩 `remaining_credits`（缺失时按 `总 − 已用` 兜底） | `15% · 剩 8,500,000 / 共 10,000,000 积分` |
-| 套餐信息行 | `plan_code` · 到期 `period.end_at` · 剩余天数 · `auto_renew`（true 时加「自动续费」） | `Pro · 到期 2027-09-22（剩 307 天）` |
+| 卡片上看到 | 哪张卡 | 来自 | 例 |
+|---|---|---|---|
+| **总可用余额**（大号金额） | 小米 MiMo 开放平台 | `total_available`（官方已把现金 + 赠送 + 可用授信加好，不用自己算） | `¥500.50` |
+| 余额说明行 | 小米 MiMo 开放平台 | 现金 `cash_balance` · 赠送 `gift_balance`，另有数时再追加「可用授信 `credit_available`」「冻结 `frozen_balance`」 | 「现金 ¥100.50 · 赠送 ¥20.00 · 可用授信 ¥380.00」 |
+| **套餐余量（积分）**（进度条） | 小米 MiMo Token Plan | `used_credits / total_credits`，剩 `remaining_credits`（缺失时按 `总 − 已用` 兜底） | `15% · 剩 8,500,000 / 共 10,000,000 积分` |
+| 套餐信息行 | 小米 MiMo Token Plan | `plan_code` · 到期 `period.end_at` · 剩余天数 · `auto_renew`（true 时加「自动续费」） | `Pro · 到期 2027-09-22（剩 307 天）` |
 
 金额都是**十进制字符串、单位就是元**（不需要像腾讯云那样除以 100）；积分是**整数**。⚠️ `total_credits` 里**含官方补偿积分**，和账单口径可能对不上，是官方自己的合计口径。
 
 **怎么拿凭据**：
 
 1. 余额 Key：MiMo 开放平台控制台 → **API Keys** 页新建一把普通 Key（`sk-` 开头）；它和你在方案里配的 MiMo 推理 Key 是同一种，**方案里已选了 MiMo 上游的可以留空自动复用**；
-2. 套餐 Key：**Token Plan**（platform.xiaomimimo.com/#/console/plan-manage）→ 专属 API Key 页拿 `tp-` 开头的 Key（Base URL 默认 `https://token-plan-cn.xiaomimimo.com`，有自定义镜像地址时在「Token Plan Base URL」格覆盖）；
-3. 设置页 → 上游额度 → **小米 MiMo 开放平台** → 填入对应格 → 顶部「保存全部」→ 点卡片上的刷新。
+2. 套餐 Key：**Token Plan**（platform.xiaomimimo.com/#/console/plan-manage）→ 专属 API Key 页拿 `tp-` 开头的 Key（接口默认 `https://token-plan-cn.xiaomimimo.com`，控制台给了专属镜像域名就在 Token Plan 卡的「接入点覆盖」填它）；
+3. 设置页 → 上游额度 → 两张卡各填各的：**小米 MiMo 开放平台**填 `sk-`，**小米 MiMo Token Plan** 填 `tp-` → 顶部「保存全部」→ 点卡片上的刷新。没买套餐就不开 Token Plan 那张卡，不影响余额。
 
-⚠️ **两把 Key 别混**：余额 401 时先看是不是误填了 `tp-`；套餐 401 时先看 `tp-` 是否过期 / 是否用对了专属 Base URL，面板会把这两种情况用人话区分提示。
+⚠️ **两把 Key 别混**：把 `tp-` 填进余额卡 / 把 `sk-` 填进套餐卡，面板**本地**就报错（「查不了账户余额 / 查不了套餐余量，去另一张卡」），不发请求；两张卡各配各的 Key 才是正解。
 
 ⚠️ 套餐 `period` 的时刻是 **UTC 口径**（官方文档注明），面板已按 UTC 换算显示；如果到期时间看起来和官网差 8 小时，以官网控制台为准反馈。
 
@@ -496,9 +497,10 @@ header: x-subject-id: <账号 ID>        # 缺了服务端回 400 validate error
 | 硅基流动提示「未配置「控制台会话令牌」/「账号 ID」」 | 两格都要填：Cookie 里的 `__SF_auth.session-token` + 请求头 `x-subject-id`（见上节「怎么拿凭据」） |
 | 硅基流动 `HTTP 401` / 「控制台令牌可能已过期」 | 控制台会话过期了：重新登录控制台，复制一份新的 `__SF_auth.session-token` 粘回去 |
 | 硅基流动 `HTTP 400` + `invalid parameter: SubjectId` | `x-subject-id` 填错或没填（不是用户名，是控制台请求头里那串短 ID） |
-| 小米 MiMo 提示「未配置 API Key」 | 一把 Key 都没填：余额接口要普通 API Key（`sk-`，可自动复用方案密钥），套餐余量要 Token Plan 专属 Key（`tp-`），至少配一把 |
-| 小米 MiMo 只出余额、带「未配置 Token Plan 专属 Key」警告 | 正常现象：只配了 `sk-`，套餐那一侧没查；要套餐就再去 Token Plan 控制台拿一把 `tp-` Key 填进「Token Plan 专属 Key」格 |
-| 小米 MiMo 余额接口 `HTTP 401` | Key 不对或没财务权限：余额接口要用普通 API Key（`sk-`），`tp-` 是套餐专属 Key 查不了余额；确认 Key 有效且开通了财务/余额权限 |
+| 小米 MiMo 余额卡提示「未配置 API Key」 | 余额卡要普通 API Key（`sk-`，方案里接了 MiMo 上游的可自动复用） |
+| 小米 MiMo 余额卡提示「填的是 Token Plan 专属 Key（tp-…），查不了账户余额」 | Key 填错卡：`tp-` 只能查套餐，把它挪到「小米 MiMo Token Plan」卡；余额卡填 `sk-` |
+| 小米 MiMo Token Plan 卡提示「填的是普通 API Key（sk-…），查不了套餐余量」 | Key 填错卡：套餐要用 Token Plan 控制台发的专属 Key（`tp-`），`sk-` 留在余额卡 |
+| 小米 MiMo 余额接口 `HTTP 401` | Key 无效或没财务权限：确认 Key 有效且开通了财务/余额权限（`tp-` 填错卡会被本地拦下，走不到 401） |
 | 小米 MiMo 套餐接口 `HTTP 401` | `tp-` Key 无效或套餐已失效：去 Token Plan 控制台核对专属 Base URL 与 Key |
 | 小米 MiMo 报「响应里没有 balance_infos」 | Key 有效但没开财务权限（只开过推理权限）：控制台确认 Key 权限，或换一把新建的 Key |
 | Sub2API 报 `HTTP 404` / `HTTP 401` | 站点地址或 Key 不对：确认「方案」选的是这个中转站，或直接在「接入点覆盖」里填站点根地址（**不要带 `/v1`**） |
@@ -510,7 +512,7 @@ header: x-subject-id: <账号 ID>        # 缺了服务端回 400 validate error
 
 ## 加一个新平台
 
-- 上表里的 21 个内置平台**开箱即用**，选中就能查；中转站（Sub2API / NewAPI）可以按上面的办法加任意多个站点。
+- 上表里的 22 个内置平台**开箱即用**，选中就能查；中转站（Sub2API / NewAPI）可以按上面的办法加任意多个站点。
 - 上表之外、又只有 HTTP 接口的平台：目前面板里**没有**「自己填字段」的通用接口了（该功能已按需求下线）。要接只能改代码 —— 在 `lib/upstream-quota.mjs` 的 provider 定义里加一条（写请求、解析、字段、文档链接），重启后就会出现在设置页里。
 
 ## 相关页面

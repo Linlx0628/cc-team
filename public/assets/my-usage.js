@@ -635,7 +635,8 @@ function renderPreferred(){
           :'<button type="button" class="pref-pick" data-proto="'+proto+'" data-suffix="'+esc(p.suffix)+'" title="'+esc(why)+'">选择</button>');
       rows.push('<tr class="pref-row'+state+'">'
         +'<td class="pref-name"><div class="pref-name-main">'+esc(p.name||p.suffix)
-        +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+'/ 即可钉住它，互不挤占首选">可直连</span>':'')
+        +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+'/ 即可钉住它，互不挤占首选">可直连</span>'
+          +(p.suffix?' <code class="pref-dc-path">/'+esc(p.suffix)+'/</code>':''):'')
         +'</div>'
         +profileTagChips(p.tags)+'</td>'
         +'<td class="pref-peak-cell">'+(peak?'<span class="pref-peak-inline">高峰期</span>':'<span class="pref-empty">—</span>')+'</td>'

@@ -600,7 +600,7 @@ function renderPreferred(){
   const pp=(D&&D.preferredProfiles)||{};
   if(pp.selfSelect===false){card.style.display='none';return}
   card.style.display='';
-  if(!prefBound){prefBound=true;host.addEventListener('click',onPrefPick)}
+  if(!prefBound){prefBound=true;host.addEventListener('click',onPrefPick);host.addEventListener('click',onPrefDcCopy)}
   const protocols=['anthropic','responses'];
   const tierHeads=PREF_TIERS.map(t=>'<th class="pref-model"><span class="tier-badge tier-'+t.key+'">'+t.label+'</span> <code>'+t.alias+'</code><span class="pref-dim">（系数）</span></th>').join('');
   host.innerHTML=protocols.map(proto=>{
@@ -636,7 +636,7 @@ function renderPreferred(){
       rows.push('<tr class="pref-row'+state+'">'
         +'<td class="pref-name"><div class="pref-name-main">'+esc(p.name||p.suffix)
         +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+'/ 即可钉住它，互不挤占首选">可直连</span>'
-          +(p.suffix?' <code class="pref-dc-path">/'+esc(p.suffix)+'/</code>':''):'')
+          +(p.suffix?' <code class="pref-dc-path" data-dc-copy="'+esc(p.suffix)+'" title="点击复制完整直连入口地址（跟随当前访问地址）">/'+esc(p.suffix)+'/</code>':''):'')
         +'</div>'
         +profileTagChips(p.tags)+'</td>'
         +'<td class="pref-peak-cell">'+(peak?'<span class="pref-peak-inline">高峰期</span>':'<span class="pref-empty">—</span>')+'</td>'
@@ -679,6 +679,38 @@ async function onPrefPick(ev){
     await load();
   }catch(e){toast(e.message||'保存失败')}
   finally{prefSaving=false;renderPreferred()}
+}
+// 「可直连」后缀芯片：点击复制完整入口地址。地址跟随当前访问环境
+// （location.origin 含协议+域名/IP+端口），局域网 IP、域名、HTTPS 部署各自得到
+// 各自的正确链接；复制用 navigator.clipboard，非安全上下文(HTTP)回退 execCommand。
+async function copyDcText(t){
+  try{
+    if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true}
+  }catch(e){}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=t;ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta);ta.focus();ta.select();
+    const ok=document.execCommand('copy');ta.remove();return ok;
+  }catch(e){return false}
+}
+async function onPrefDcCopy(ev){
+  const chip=ev.target.closest('.pref-dc-path[data-dc-copy]');
+  if(!chip||prefSaving)return;
+  const suffix=chip.dataset.dcCopy||'';
+  if(!suffix)return;
+  const url=location.origin+'/'+suffix+'/';
+  const ok=await copyDcText(url);
+  if(ok){
+    const orig=chip.textContent;
+    chip.classList.add('copied');chip.textContent='已复制';
+    setTimeout(()=>{chip.classList.remove('copied');chip.textContent=orig},1400);
+    toast('已复制直连入口：'+url);
+  }else{
+    // 复制失败（罕见：旧浏览器且权限受限）——把地址留在 toast 里供手动抄写
+    toast('复制失败，请手动复制：'+url);
+  }
 }
 // 模型表的「点数」列:只有点数模式才存在,服务端模板里的表头是静态的,所以这里
 // 自己增删表头单元格(幂等),避免 tbody 与 thead 列数错位。

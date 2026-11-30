@@ -243,6 +243,10 @@ HALF_OPEN ─ 探测失败 → 冷却翻倍后继续 OPEN
 | 门 | 检查什么 | 不过的返回 |
 |---|---|---|
 | 1. 协议匹配 | Anthropic 入口（`/后缀/v1/messages`）只能打 Anthropic 协议方案；Responses 入口（`/后缀/v1/responses`）只能打 Responses 协议方案 | 400（Responses 方案收到 Anthropic 请求）/ 404（Anthropic 方案收到 Responses 请求），文案指明正确入口 |
+
+> **路径里 `/v1/` 这一段，两种协议待遇不同**：
+> - **Responses（OpenAI/Codex）侧可选**——`/v1/responses`、`/responses`、`/后缀/v1/responses`、`/后缀/responses` 四种写法全部等价（`GET /models` 与 `/v1/models` 同理）。网关收到后一律改写成该方案配置的出站端点（`responsesPath`，默认 `/v1/responses`）再发上游，所以客户端拼不拼 `/v1` 都能通——Codex 拼全路径、OpenAI SDK 风格工具只拼 `/responses`，两种习惯都兼容。
+> - **Anthropic 侧必带**——`v1/messages` 尾巴不能省：Anthropic 请求的入站路径剥掉后缀后**原样转发**给上游，`/后缀/messages` 会让上游收到 `/messages` 而 404。点「可直连」后缀芯片复制的 `…/后缀/` 地址给 Claude Code 用没问题（它自己会拼 `v1/messages`）。
 | 2. 有权使用（canUseProfile） | 该成员**在这个方案下**分配了真实 Key（超级用户除外，走借用路径） | 403 `User is not allowed to use profile` |
 | 3. 组内直连限制 | 开启「限制直连」后，方案组内的方案禁止绕过 failover 直连 | 403 `group_member_restricted` |
 

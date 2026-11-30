@@ -617,7 +617,7 @@ function renderPreferred(){
       : '<button type="button" class="pref-pick" data-proto="'+proto+'" data-suffix="" title="按方案组调度自动选择">选择</button>';
     const rows=[];
     rows.push('<tr class="pref-row pref-auto-row'+(autoOn?' on':'')+'"><td class="pref-name"><b>默认自动</b></td>'
-      +'<td colspan="6" class="pref-auto-meta">'+esc(autoMeta)
+      +'<td colspan="8" class="pref-auto-meta">'+esc(autoMeta)
       +(autoPeak?' <span class="pref-peak-inline">高峰期</span>':'')+'</td>'
       +'<td class="pref-op">'+autoBtn+'</td></tr>');
     plans.forEach(p=>{
@@ -633,31 +633,44 @@ function renderPreferred(){
         ? '<button type="button" class="pref-pick" disabled title="'+esc(why)+'">不可选</button>'
         : (on?'<button type="button" class="pref-pick" disabled>已选</button>'
           :'<button type="button" class="pref-pick" data-proto="'+proto+'" data-suffix="'+esc(p.suffix)+'" title="'+esc(why)+'">选择</button>');
+      // 后缀/直连两列拆出去后，方案名列只剩名字与标签，不再拥挤。
+      // 入口地址按协议给形：Anthropic 工具(Claude Code)拿 base 自己拼 v1/messages，
+      // 用 …/后缀/；OpenAI 类工具的 base 惯例含 /v1(再拼 /responses)，用 …/后缀/v1。
+      const pathTail=(proto==='responses')?'/v1':'/';
+      // 直连可用 = 方案勾了「允许成员直连」(组内豁免)，或方案本就不在任何方案组(天然可直连)。
+      const dcUsable=!!(p.directConnect||(p.inGroup===false));
+      const suffixCell=!p.suffix
+        ? '<span class="pref-empty">—</span>'
+        : (dcUsable
+          ? '<code class="pref-dc-path" data-dc-copy="'+esc(p.suffix)+'" data-dc-proto="'+proto+'" title="点击复制完整直连入口地址（跟随当前访问地址）">/'+esc(p.suffix)+pathTail+'</code>'
+          : '<span class="pref-suffix-plain" title="组内方案未开放直连，仅 /v1 入口（走组调度 failover）">/'+esc(p.suffix)+pathTail+'</span>');
+      const dcCell=p.directConnect
+        ? '<span class="pref-dc-inline" title="管理员已开放该方案的后缀直连（仅点数计费成员生效）：在另一个 Agent 工具里把入口地址配成左列路径即可钉住它，互不挤占首选">可直连</span>'
+        : (p.inGroup===false
+          ? '<span class="pref-dc-inline" title="方案不在任何方案组，后缀直连本就不受「限制直连」约束">可直连</span>'
+          : '<span class="pref-empty" title="组内方案默认仅 /v1 入口（走组调度 failover）；确需直连时让管理员勾选「允许成员直连」">—</span>');
       rows.push('<tr class="pref-row'+state+'">'
-        +'<td class="pref-name"><div class="pref-name-main">'+esc(p.name||p.suffix)
-        // 入口地址按协议给形：Anthropic 工具(Claude Code)拿 base 自己拼 v1/messages，
-        // 复制 …/后缀/；OpenAI 类工具的 base 惯例含 /v1(再拼 /responses)，复制 …/后缀/v1。
-        +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+(proto==='responses'?'/v1':'/')+' 即可钉住它，互不挤占首选">可直连</span>'
-          +(p.suffix?' <code class="pref-dc-path" data-dc-copy="'+esc(p.suffix)+'" data-dc-proto="'+proto+'" title="点击复制完整直连入口地址（跟随当前访问地址）">/'+esc(p.suffix)+(proto==='responses'?'/v1':'/')+'</code>':''):'')
-        +'</div>'
+        +'<td class="pref-name"><div class="pref-name-main">'+esc(p.name||p.suffix)+'</div>'
         +profileTagChips(p.tags)+'</td>'
+        +'<td class="pref-suffix-cell">'+suffixCell+'</td>'
+        +'<td class="pref-dc-cell">'+dcCell+'</td>'
         +'<td class="pref-peak-cell">'+(peak?'<span class="pref-peak-inline">高峰期</span>':'<span class="pref-empty">—</span>')+'</td>'
         +PREF_TIERS.map(t=>prefModelCell(p,t)).join('')
         +'<td class="pref-limit'+(unavailable?' err':'')+'" title="'+esc(reason)+'">'+prefLimitHtml(reason,unavailable)+'</td>'
         +'<td class="pref-op">'+btn+'</td></tr>');
       if(p.profilePoints){
-        rows.push('<tr class="pref-points-row"><td colspan="8">'+prefPointDetailHtml(p.profilePoints)+'</td></tr>');
+        rows.push('<tr class="pref-points-row"><td colspan="10">'+prefPointDetailHtml(p.profilePoints)+'</td></tr>');
       }
     });
     // 已保存首选被管理员关闭/删除时，保留一条红色提示，不能让它静默消失。
     if(pref.suffix&&!plans.some(p=>p.suffix===pref.suffix)){
       rows.push('<tr class="pref-row err"><td class="pref-name"><div class="pref-name-main">'+esc(pref.name||pref.suffix)+'</div>'+profileTagChips(pref.tags)+'</td>'
-        +'<td colspan="6" class="pref-limit err">当前不可用：'+esc(pref.reason||'请重新选择')+'</td>'
+        +'<td colspan="8" class="pref-limit err">当前不可用：'+esc(pref.reason||'请重新选择')+'</td>'
         +'<td class="pref-op"><button type="button" class="pref-pick" disabled>不可选</button></td></tr>');
     }
     return '<div class="pref-proto" data-proto="'+proto+'"><div class="pref-proto-hd"><b>'+prefProtocolLabel(proto)+'</b><span'+(autoOn?'':(pref.active===false?' style="color:var(--red)"':''))+'>'+(autoOn?'默认自动':(pref.active===false?'已指定 · 当前不可用':'已指定'))+'</span></div>'
-      +'<div class="pref-table-wrap"><table class="pref-table"><colgroup><col style="width:15%"><col style="width:7%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:18%"><col style="width:9%"></colgroup>'
-      +'<thead><tr><th>方案名</th><th>高峰期</th>'+tierHeads+'<th>限额情况</th><th>操作</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div></div>';
+      +'<div class="pref-table-wrap"><table class="pref-table"><colgroup><col style="width:11%"><col style="width:10%"><col style="width:7%"><col style="width:5%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:17%"><col style="width:8%"></colgroup>'
+      +'<thead><tr><th>方案名</th><th>后缀</th><th>直连情况</th><th>高峰期</th>'+tierHeads+'<th>限额情况</th><th>操作</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div></div>';
   }).join('');
   if(prefSaving)host.querySelectorAll('button').forEach(b=>{b.disabled=true});
 }

@@ -1490,10 +1490,12 @@ async function editProfile(n){
   const rpF=document.getElementById('responsesPathRow');if(rpF)rpF.style.display=(p.protocol==='responses')?'':'none';
   const rpI=document.getElementById('responsesPathInput');if(rpI)rpI.value=p.responsesPath||'/v1/responses';
   const bt=fm.querySelector('select[name="billingType"]');if(bt)bt.value=p.billingType||'on_demand';
-  // 这两个 checkbox 是「当前方案」的状态，切换方案时必须一起回填；否则会沿用
+  // 这些 checkbox 是「当前方案」的状态，切换方案时必须一起回填；否则会沿用
   // 上一个方案的勾选状态，看起来像所有方案都被改了，实际只改了内存 DOM。
   const pe=fm.querySelector('input[name="pointsEligible"]');
   if(pe)pe.checked=p.pointsEligible!==false;
+  const dc=fm.querySelector('input[name="allowDirectConnect"]');
+  if(dc)dc.checked=p.allowDirectConnect===true;
   const tags=Array.isArray(p.pointTags)?p.pointTags:[];
   document.querySelectorAll('#pointTagPicker input[name="pointTag"]').forEach(cb=>{cb.checked=tags.indexOf(cb.value)>=0});
   updatePointTagLimit();

@@ -1516,6 +1516,8 @@ function listProfiles() {
     billingType: config.profiles[name].billingType || "on_demand",
     // 管理页方案表单要回显「是否支持点数计费」；缺省视为开放（旧配置没有该字段）。
     pointsEligible: config.profiles[name].pointsEligible !== false,
+    // 管理页方案表单回显「允许成员直连」；缺省视为关闭（旧配置没有该字段）。
+    allowDirectConnect: config.profiles[name].allowDirectConnect === true,
     pointTags: normalizeProfileTags(config.profiles[name].pointTags),
     upstream: config.profiles[name].upstream,
     responsesPath: config.profiles[name].responsesPath || "/v1/responses",
@@ -1595,6 +1597,10 @@ function createProfileRuntime(profileName, profile) {
     // 点数计费准入：默认 true（兼容存量方案），管理员可逐方案关闭。关闭后只影响
     // 开启点数预算的成员；旧额度池模式成员不受影响。
     pointsEligible: profile.pointsEligible !== false,
+    // 允许成员直连：默认 false。勾选后 proxy-core 的组内守卫对该方案豁免——已分配
+    // 真实 Key 的成员可以带 /<suffix>/ 后缀直连钉住它（多 Agent 工具各用不同方案的
+    // 出口）。failover 对其余方案照旧；直连仍受协议匹配、点数计费准入与点数上限约束。
+    allowDirectConnect: profile.allowDirectConnect === true,
     pointTags: normalizeProfileTags(profile.pointTags),
     quotaPool: resolvePoolName(profileName),
     upstream: profile.upstream,
@@ -3906,6 +3912,9 @@ function buildPreferredProfiles(apiKey) {
           quota: status.quota || null,
           profilePoints: status.profilePoints || null,
           inGroup: groupSet.has(p.name),
+          // 成员页「可直连」标记：管理员对该方案勾选了允许成员直连（组内方案的后缀
+          // 直连豁免）。组外方案本就能直连，但不进这个点数专属的选择表。
+          directConnect: !!(planRuntime && planRuntime.allowDirectConnect === true),
           isDefault: !!p.isDefault,
           inPeak: isInPeakHours(planRuntime && planRuntime.peakHours),
           tags: normalizeProfileTags(planRuntime && planRuntime.pointTags),
@@ -4727,8 +4736,9 @@ function personalCodexExtras(vk) {
 
 // Claude Code 一键接入脚本构建器（lib/claude-setup-script.mjs）的依赖注入对象。
 // 与 CODEX_DEPS 同形但独立命名：两边将来各自加依赖是常态，共用一个对象会让
-// 「给 codex 加依赖」静默变成「给 claude 也加」。
-const CLAUDE_DEPS = { config, canUseProfile, runtimes };
+// 「给 codex 加依赖」静默变成「给 claude 也加」。isPointsMember 供推荐入口区分
+// 「组内方案勾选了允许直连」对点数计费成员才生效（与 proxy-core 守卫同口径）。
+const CLAUDE_DEPS = { config, canUseProfile, runtimes, isPointsMember: (apiKey) => pointsModeEnabled(resolveUserKey(apiKey, rt)) };
 
 // 我的用量页内「配置 Claude Code」分区所需的服务端数据：是否分配了 Anthropic 方案 +
 // 该 Key 可用的别名/方案（推荐入口按成员算，见 lib/claude-setup-script.mjs）。
@@ -6711,6 +6721,9 @@ const server = http.createServer((req, res) => {
         prof.billingType = ["coding_plan", "token_plan", "on_demand"].includes(prof.billingType) ? prof.billingType : "on_demand";
         // 点数计费准入是新增的可选字段：旧方案代码没有它时默认开放，显式 false 才关闭。
         prof.pointsEligible = prof.pointsEligible !== false;
+        // 允许成员直连同为可选新字段：缺省视为关闭（显式 true 才开放），导入的代码
+        // 不能凭空放开一个组内方案的后缀直连。
+        prof.allowDirectConnect = prof.allowDirectConnect === true;
         prof.pointTags = normalizeProfileTags(prof.pointTags);
         // 垃圾值会让运行期静默失效（createProfileRuntime 里直接归一化它），所以也过一遍。
         prof.toolPatternCompat = toolPatternApi.normalizeToolPatternCompat(prof.toolPatternCompat);

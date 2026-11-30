@@ -568,6 +568,7 @@ table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;pad
 .pref-auto-row.on td{background:var(--accent-soft)}
 .pref-auto-meta{font-size:11px;color:var(--dim);line-height:1.45;word-break:break-word}
 .pref-peak-inline{display:inline-block;font-size:9.5px;line-height:1.6;color:var(--orange);background:rgba(255,149,0,.1);border:1px solid rgba(255,149,0,.3);border-radius:3px;padding:0 4px;white-space:nowrap}
+.pref-dc-inline{display:inline-block;font-size:9.5px;line-height:1.6;color:#1a7f37;background:rgba(26,127,55,.08);border:1px solid rgba(26,127,55,.3);border-radius:3px;padding:0 4px;white-space:nowrap;cursor:help}
 .pref-empty{color:var(--dim)}
 .pref-dim{color:var(--dim);font-weight:400}
 /* 点数计费公式：折叠说明，避免占用概览空间 */

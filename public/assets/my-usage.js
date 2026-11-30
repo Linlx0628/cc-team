@@ -635,8 +635,10 @@ function renderPreferred(){
           :'<button type="button" class="pref-pick" data-proto="'+proto+'" data-suffix="'+esc(p.suffix)+'" title="'+esc(why)+'">选择</button>');
       rows.push('<tr class="pref-row'+state+'">'
         +'<td class="pref-name"><div class="pref-name-main">'+esc(p.name||p.suffix)
-        +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+'/ 即可钉住它，互不挤占首选">可直连</span>'
-          +(p.suffix?' <code class="pref-dc-path" data-dc-copy="'+esc(p.suffix)+'" title="点击复制完整直连入口地址（跟随当前访问地址）">/'+esc(p.suffix)+'/</code>':''):'')
+        // 入口地址按协议给形：Anthropic 工具(Claude Code)拿 base 自己拼 v1/messages，
+        // 复制 …/后缀/；OpenAI 类工具的 base 惯例含 /v1(再拼 /responses)，复制 …/后缀/v1。
+        +(p.directConnect?' <span class="pref-dc-inline" title="管理员已开放该方案的后缀直连：在另一个 Agent 工具里把入口地址配成 …/'+esc(p.suffix)+(proto==='responses'?'/v1':'/')+' 即可钉住它，互不挤占首选">可直连</span>'
+          +(p.suffix?' <code class="pref-dc-path" data-dc-copy="'+esc(p.suffix)+'" data-dc-proto="'+proto+'" title="点击复制完整直连入口地址（跟随当前访问地址）">/'+esc(p.suffix)+(proto==='responses'?'/v1':'/')+'</code>':''):'')
         +'</div>'
         +profileTagChips(p.tags)+'</td>'
         +'<td class="pref-peak-cell">'+(peak?'<span class="pref-peak-inline">高峰期</span>':'<span class="pref-empty">—</span>')+'</td>'
@@ -700,7 +702,10 @@ async function onPrefDcCopy(ev){
   if(!chip||prefSaving)return;
   const suffix=chip.dataset.dcCopy||'';
   if(!suffix)return;
-  const url=location.origin+'/'+suffix+'/';
+  // OpenAI 类工具的 base_url 惯例以 /v1 结尾（自己再拼 /responses）；
+  // Anthropic 工具（Claude Code）吃尾斜杠 base（自己拼 v1/messages）。
+  const tail=(chip.dataset.dcProto==='responses')?('/'+suffix+'/v1'):('/'+suffix+'/');
+  const url=location.origin+tail;
   const ok=await copyDcText(url);
   if(ok){
     const orig=chip.textContent;

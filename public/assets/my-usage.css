@@ -554,9 +554,12 @@ table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;pad
 .pref-row.err td{background:var(--red-soft,#fff2f0)}
 .pref-name-main{font-size:12px;font-weight:650;line-height:1.3}
 .pref-name-sub{font-size:10px;color:var(--dim);margin-top:2px;word-break:break-all}
-/* 后缀/直连情况独立两列：可直连时后缀是可点击复制芯片，否则灰色只读展示 */
-.pref-suffix-cell{white-space:nowrap}
-.pref-suffix-plain{font-size:10px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;cursor:help}
+/* 后缀/直连情况独立两列：可直连时后缀是可点击复制芯片，否则灰色只读展示。
+   表格是 table-layout:fixed——超宽内容会溢出画到隔壁列上，所以后缀列必须
+   允许长词换行（overflow-wrap:anywhere）兜底，而不是 nowrap。 */
+.pref-suffix-cell{overflow-wrap:anywhere}
+.pref-suffix-cell .pref-dc-path{white-space:normal}
+.pref-suffix-plain{font-size:10px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;cursor:help;overflow-wrap:anywhere}
 .pref-dc-cell{white-space:nowrap}
 .pref-table td.pref-model{overflow:hidden}.pref-model-name{font-size:10.5px;line-height:1.35;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .pref-model-rate{font-size:10px;color:var(--dim);margin-top:2px;white-space:nowrap}

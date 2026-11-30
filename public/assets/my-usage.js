@@ -669,7 +669,7 @@ function renderPreferred(){
         +'<td class="pref-op"><button type="button" class="pref-pick" disabled>不可选</button></td></tr>');
     }
     return '<div class="pref-proto" data-proto="'+proto+'"><div class="pref-proto-hd"><b>'+prefProtocolLabel(proto)+'</b><span'+(autoOn?'':(pref.active===false?' style="color:var(--red)"':''))+'>'+(autoOn?'默认自动':(pref.active===false?'已指定 · 当前不可用':'已指定'))+'</span></div>'
-      +'<div class="pref-table-wrap"><table class="pref-table"><colgroup><col style="width:11%"><col style="width:10%"><col style="width:7%"><col style="width:5%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:17%"><col style="width:8%"></colgroup>'
+      +'<div class="pref-table-wrap"><table class="pref-table"><colgroup><col style="width:11%"><col style="width:13%"><col style="width:7%"><col style="width:6%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:16%"><col style="width:8%"></colgroup>'
       +'<thead><tr><th>方案名</th><th>后缀</th><th>直连情况</th><th>高峰期</th>'+tierHeads+'<th>限额情况</th><th>操作</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div></div>';
   }).join('');
   if(prefSaving)host.querySelectorAll('button').forEach(b=>{b.disabled=true});
